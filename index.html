@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="https://manopenkitchenbar.github.io/datban/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Mạn đặt bàn">
 <meta name="theme-color" content="#27214D">
-<style>
+<style id="cho">
 html,body{margin:0;height:100%}
 body{background:#27214D;color:#FED1A5;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;box-sizing:border-box}
 a{color:#F15636;font-weight:700}
@@ -19,8 +19,10 @@ a{color:#F15636;font-weight:700}
 <p id="m">Đang mở trang đặt bàn của Mạn...<br><small>Opening Mạn booking page...</small></p>
 <script>
 /* Trang đặt bàn Mạn trên GitHub Pages.
- * Giao diện và xử lý nằm ở Google Apps Script (dự án Man Booking Online); trang này chỉ tải giao diện về hiển thị,
- * để khách mở được từ trình duyệt trong Instagram, Facebook, TikTok. Sửa giao diện thì sửa Index.html trong Apps Script. */
+ * Giao diện và xử lý nằm ở Google Apps Script (dự án Man Booking Online); trang này tải giao diện về rồi tự dựng lại,
+ * để khách mở được từ trình duyệt trong Instagram, Facebook, TikTok. Sửa giao diện thì sửa Index.html trong Apps Script.
+ * Không dùng document.write: trình duyệt trong Instagram (iPhone) bỏ qua phần định dạng khi trang được ghi đè bằng document.write.
+ * Thay vào đó: tách HTML bằng DOMParser, gắn từng thẻ vào trang, rồi chạy lại các đoạn script theo đúng thứ tự. */
 var API = 'https://script.google.com/macros/s/AKfycbyqiWG9j3vmd6Nek5OEOEzgICFIbhvSxtd0uP6nQL_4FooPgHm97keT4NkxWA0mWOTRGg/exec';
 var q = new URLSearchParams(location.search);
 var u = API + '?api=page&web=' + encodeURIComponent(location.origin + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''));
@@ -29,21 +31,38 @@ if (q.get('ngay')) u += '&ngay=' + encodeURIComponent(q.get('ngay'));
 function loi() {
   document.getElementById('m').innerHTML = 'Chưa tải được trang đặt bàn. Bạn tải lại trang, hoặc gọi/nhắn Zalo <a href="tel:0993061525">0993 061 525</a> để Mạn giữ bàn nhé.<br><br><small>Could not load the booking page. Please reload, or call/Zalo <a href="tel:0993061525">0993 061 525</a>.</small>';
 }
-/* Link gốc của Google, dùng khi trình duyệt trong app (Instagram...) không hiện được giao diện */
-var goc = API + (q.get('huy') ? '?huy=' + encodeURIComponent(q.get('huy')) + (q.get('ngay') ? '&ngay=' + encodeURIComponent(q.get('ngay')) : '') : '');
-/* Đoạn tự kiểm tra gắn vào trang: nếu phần định dạng không được áp dụng thì gắn lại, vẫn không được thì chuyển sang link gốc */
-var KT = '<scr' + 'ipt>(function(){var goc=' + JSON.stringify(goc) + ';' +
-  'function tron(){var b=getComputedStyle(document.body);return b.backgroundImage==="none"&&(b.backgroundColor==="rgba(0, 0, 0, 0)"||b.backgroundColor==="transparent");}' +
-  'function ganLai(){var h=document.head||document.getElementsByTagName("head")[0];' +
-  'Array.prototype.forEach.call(document.querySelectorAll("style"),function(s){var n=document.createElement("style");n.appendChild(document.createTextNode(s.textContent));h.appendChild(n);});' +
-  'Array.prototype.forEach.call(document.querySelectorAll("link[rel=stylesheet]"),function(l){var n=document.createElement("link");n.rel="stylesheet";n.href=l.href;h.appendChild(n);});}' +
-  'setTimeout(function(){if(!tron())return;ganLai();setTimeout(function(){if(tron())location.replace(goc);},1500);},1200);' +
-  '})();<\/script>';
+function chepThuocTinh(tu, toi) {
+  for (var i = 0; i < tu.attributes.length; i++) toi.setAttribute(tu.attributes[i].name, tu.attributes[i].value);
+}
+function dung(h) {
+  var d = new DOMParser().parseFromString(h, 'text/html');
+  var sc = Array.prototype.slice.call(d.querySelectorAll('script')).map(function (s) {
+    var o = { dau: !!(s.parentNode && s.parentNode.closest && s.parentNode.closest('head')), s: s };
+    s.parentNode.removeChild(s);
+    return o;
+  });
+  if (d.title) document.title = d.title;
+  chepThuocTinh(d.documentElement, document.documentElement);
+  Array.prototype.slice.call(d.head.childNodes).forEach(function (n) {
+    if (n.nodeName === 'TITLE') return;
+    if (n.nodeName === 'META' && n.getAttribute('charset') !== null) return;
+    document.head.appendChild(document.importNode(n, true));
+  });
+  var cho = document.getElementById('cho'); if (cho) cho.parentNode.removeChild(cho);
+  var b = document.body;
+  while (b.firstChild) b.removeChild(b.firstChild);
+  chepThuocTinh(d.body, b);
+  Array.prototype.slice.call(d.body.childNodes).forEach(function (n) { b.appendChild(document.importNode(n, true)); });
+  sc.forEach(function (o) {
+    var n = document.createElement('script');
+    chepThuocTinh(o.s, n);
+    if (!o.s.src) n.text = o.s.textContent;
+    (o.dau ? document.head : b).appendChild(n);
+  });
+}
 fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (h) {
   if (h.indexOf('<html') < 0) throw 0;
-  var cb = h.lastIndexOf('</body>');
-  h = cb >= 0 ? h.slice(0, cb) + KT + h.slice(cb) : h + KT;
-  document.open(); document.write(h); document.close();
+  dung(h);
 }).catch(loi);
 </script>
 </body>
