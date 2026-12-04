@@ -29,8 +29,20 @@ if (q.get('ngay')) u += '&ngay=' + encodeURIComponent(q.get('ngay'));
 function loi() {
   document.getElementById('m').innerHTML = 'Chưa tải được trang đặt bàn. Bạn tải lại trang, hoặc gọi/nhắn Zalo <a href="tel:0993061525">0993 061 525</a> để Mạn giữ bàn nhé.<br><br><small>Could not load the booking page. Please reload, or call/Zalo <a href="tel:0993061525">0993 061 525</a>.</small>';
 }
+/* Link gốc của Google, dùng khi trình duyệt trong app (Instagram...) không hiện được giao diện */
+var goc = API + (q.get('huy') ? '?huy=' + encodeURIComponent(q.get('huy')) + (q.get('ngay') ? '&ngay=' + encodeURIComponent(q.get('ngay')) : '') : '');
+/* Đoạn tự kiểm tra gắn vào trang: nếu phần định dạng không được áp dụng thì gắn lại, vẫn không được thì chuyển sang link gốc */
+var KT = '<scr' + 'ipt>(function(){var goc=' + JSON.stringify(goc) + ';' +
+  'function tron(){var b=getComputedStyle(document.body);return b.backgroundImage==="none"&&(b.backgroundColor==="rgba(0, 0, 0, 0)"||b.backgroundColor==="transparent");}' +
+  'function ganLai(){var h=document.head||document.getElementsByTagName("head")[0];' +
+  'Array.prototype.forEach.call(document.querySelectorAll("style"),function(s){var n=document.createElement("style");n.appendChild(document.createTextNode(s.textContent));h.appendChild(n);});' +
+  'Array.prototype.forEach.call(document.querySelectorAll("link[rel=stylesheet]"),function(l){var n=document.createElement("link");n.rel="stylesheet";n.href=l.href;h.appendChild(n);});}' +
+  'setTimeout(function(){if(!tron())return;ganLai();setTimeout(function(){if(tron())location.replace(goc);},1500);},1200);' +
+  '})();<\/script>';
 fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (h) {
   if (h.indexOf('<html') < 0) throw 0;
+  var cb = h.lastIndexOf('</body>');
+  h = cb >= 0 ? h.slice(0, cb) + KT + h.slice(cb) : h + KT;
   document.open(); document.write(h); document.close();
 }).catch(loi);
 </script>
